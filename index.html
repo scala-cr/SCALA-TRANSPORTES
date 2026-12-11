@@ -295,6 +295,8 @@ body[data-rol=login] #login{display:block}
 #lTabs button[aria-pressed=true]{background:var(--cat);color:#111;border-color:#111}
 .pass{display:grid;grid-template-columns:1fr auto;gap:6px}
 #lMsg{min-height:1.5em;margin:0;font-weight:600}
+.recordar{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:600;margin:0;cursor:pointer;min-height:44px}
+.recordar input{width:24px;height:24px;min-height:0;accent-color:#111}
 #espera{display:none;max-width:560px;text-align:center;padding-top:40px}
 body[data-rol=espera] #espera{display:block}
 body[data-rol=login] main>section:not(#login),body[data-rol=login] nav,body[data-rol=login] #flota,body[data-rol=login] [data-go],
@@ -319,10 +321,11 @@ nav a[aria-current] #nPend{background:#111;color:var(--cat)}
   <h2 style="font-size:30px">Bienvenido</h2>
   <p class="mute" style="margin:6px 0 0">Entre con su correo. Si es su primera vez, cree su cuenta y el administrador le dará acceso.</p>
   <div id="lTabs"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="crear">Crear cuenta</button></div>
-  <form id="fLogin" novalidate>
-    <div id="lNomBox" hidden><label for="lNom">Su nombre completo</label><input id="lNom" autocomplete="name"></div>
-    <div><label for="lMail">Correo</label><input id="lMail" type="email" inputmode="email" autocomplete="email" autocapitalize="off"></div>
-    <div><label for="lPass">Contraseña</label><div class="pass"><input id="lPass" type="password" autocomplete="current-password"><button type="button" id="lVer">Ver</button></div></div>
+  <form id="fLogin" method="post" action="#" novalidate>
+    <div id="lNomBox" hidden><label for="lNom">Su nombre completo</label><input id="lNom" name="name" autocomplete="name"></div>
+    <div><label for="lMail">Correo</label><input id="lMail" name="username" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"></div>
+    <div><label for="lPass">Contraseña</label><div class="pass"><input id="lPass" name="password" type="password" autocomplete="current-password"><button type="button" id="lVer">Ver</button></div></div>
+    <label class="recordar"><input type="checkbox" id="lRec" checked>Recordarme en este dispositivo</label>
     <button class="y" id="lBtn" type="submit" style="min-height:56px;font-size:19px">Entrar</button>
     <p id="lMsg" role="status"></p>
   </form>
@@ -815,6 +818,7 @@ document.addEventListener("visibilitychange",()=>{
 const AERR=m=>/Invalid login/i.test(m)?"Correo o contraseña incorrectos.":/already registered|already been registered/i.test(m)?"Ese correo ya tiene cuenta. Toque “Entrar”.":/Password should|at least 6/i.test(m)?"La contraseña debe tener al menos 6 letras o números.":/not confirmed/i.test(m)?"Falta confirmar el correo: revise su bandeja de entrada.":/rate limit|too many/i.test(m)?"Demasiados intentos. Espere un minuto.":/valid email|invalid format/i.test(m)?"Revise que el correo esté bien escrito.":/fetch|network/i.test(m)?"Sin conexión a internet.":m;
 let modoLogin="entrar";
 function pintarLogin(){
+  $("#lRec").checked=store.get("recordar")!=="no";
   document.querySelectorAll("#lTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.modo===modoLogin));
   $("#lNomBox").hidden=modoLogin!=="crear";$("#lBtn").textContent=modoLogin==="crear"?"Crear mi cuenta":"Entrar";
   $("#lPass").autocomplete=modoLogin==="crear"?"new-password":"current-password";$("#lMsg").textContent="";
@@ -826,12 +830,14 @@ $("#fLogin").addEventListener("submit",async e=>{
   const email=$("#lMail").value.trim().toLowerCase(),password=$("#lPass").value,nombre=$("#lNom").value.trim();
   if(!email||!password)return $("#lMsg").textContent="Escriba su correo y su contraseña.";
   if(modoLogin==="crear"&&!nombre)return $("#lMsg").textContent="Escriba su nombre.";
+  const rec=$("#lRec").checked;store.set("recordar",rec?"si":"no");
   $("#lBtn").disabled=true;$("#lMsg").textContent="Un momento…";
   const r=modoLogin==="crear"?await sb.auth.signUp({email,password,options:{data:{nombre}}}):await sb.auth.signInWithPassword({email,password});
   $("#lBtn").disabled=false;
   if(r.error)return $("#lMsg").textContent=AERR(r.error.message);
   if(modoLogin==="crear"&&!r.data.session){$("#lMsg").textContent="Cuenta creada. Revise su correo para confirmarla y luego toque “Entrar”.";modoLogin="entrar";pintarLogin();return}
-  $("#lMsg").textContent="";$("#lPass").value="";
+  if(rec&&window.PasswordCredential){try{await navigator.credentials.store(new PasswordCredential({id:email,password,name:nombre||email}))}catch{}}
+  $("#lMsg").textContent="";if(!rec)$("#lPass").value="";
 });
 async function sesion(s){
   me=s?.user?.id||null;
@@ -847,7 +853,11 @@ async function sesion(s){
 async function iniciar(){
   const C=window.SCALA_CONFIG||{};
   if(!window.supabase||!C.SUPABASE_URL||/PEGAR|XXXX/.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){document.body.dataset.rol="";ruta();err("Falta configurar la conexión con la base de datos (archivo config.js).");return}
-  sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"scala-transportes"}});
+  const guardar={ /* recordar = sesión en localStorage; si no, solo mientras el navegador esté abierto */
+    getItem(k){try{return localStorage.getItem(k)??sessionStorage.getItem(k)}catch{return null}},
+    setItem(k,v){try{(store.get("recordar")==="no"?sessionStorage:localStorage).setItem(k,v)}catch{}},
+    removeItem(k){try{localStorage.removeItem(k);sessionStorage.removeItem(k)}catch{}}};
+  sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"scala-transportes",storage:guardar}});
   const{data}=await sb.auth.getSession();
   await sesion(data.session);
   sb.auth.onAuthStateChange((ev,s)=>{if(ev==="SIGNED_OUT"||(ev==="SIGNED_IN"&&s?.user?.id!==me))setTimeout(()=>sesion(s),0)});

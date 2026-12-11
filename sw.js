@@ -2,7 +2,7 @@
 // La página siempre se pide primero a internet (así está siempre actualizada);
 // si no hay señal, se abre la copia guardada. La librería y los íconos se guardan una vez.
 // Al publicar cambios grandes, suba el número de VERSION.
-const VERSION = "scala-v1";
+const VERSION = "scala-v2";
 const BASE = ["./", "index.html", "config.js", "js/supabase.js", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-180.png"];
 
