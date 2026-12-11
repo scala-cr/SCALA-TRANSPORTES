@@ -1,7 +1,5 @@
-// SCALA TRANSPORTES · conexión con la base de datos
-// Copie estos dos valores desde Supabase > Project Settings > API (o "Connect").
-// La "anon key" es pública por diseño: la seguridad la ponen las reglas de la base de datos.
+// SCALA TRANSPORTES · conexión con la base de datos (Supabase)
 window.SCALA_CONFIG = {
-  SUPABASE_URL: "PEGAR_AQUI_PROJECT_URL",       // ej.: https://abcdefghijk.supabase.co
-  SUPABASE_ANON_KEY: "PEGAR_AQUI_ANON_PUBLIC_KEY"
+  SUPABASE_URL: "https://kioqmbovhebueqgcgxhz.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_M-k0u8G4nsscJias4-2dIA_unYjpxJR"
 };
