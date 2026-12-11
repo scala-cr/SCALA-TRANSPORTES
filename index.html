@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SCALA TRANSPORTES</title>
+<meta name="description" content="Solicitudes de transporte de SCALA: camión y buseta.">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SCALA">
+<style>
+:root{color-scheme:light dark;--cat:#FFCD11;--blk:#111111;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#111111,#f2f2f2);--mute:light-dark(#5c5c5c,#a8a8a8);--plane:light-dark(#e6e6e6,#262626);--card:light-dark(#ffffff,#1c1c1c);--line:light-dark(#111111,#4d4d4d);--grey:#9a9a9a;
+--haz:repeating-linear-gradient(135deg,var(--cat) 0 7px,var(--blk) 7px 14px)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.05;margin:0;font-weight:700}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border:1.5px solid var(--line);background:var(--card);padding:0 14px;border-radius:6px;font-weight:600}
+button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.y{background:var(--cat);color:#111;border-color:#111}
+button:disabled{opacity:.5;cursor:wait}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,a:focus-visible{outline:3px solid var(--cat);outline-offset:2px}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--card)}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.mute{color:var(--mute)}
+.warn{background:var(--blk);color:var(--cat);border:2px solid var(--cat);border-radius:6px;padding:10px 14px;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-rol="cargando">
+
+<style>
+header{background:var(--blk);color:#fff;padding:22px 0 0}
+.haz{height:10px;background:var(--haz)}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between}
+.top h1{font-size:clamp(32px,5.5vw,52px);font-weight:800;letter-spacing:-.01em}
+.top h1 span{color:var(--cat)}
+.top p{margin:6px 0 0;color:#bdbdbd}
+#flota{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px;margin:18px 0}
+.veh{background:#1f1f1f;border:1.5px solid #3a3a3a;border-radius:10px;padding:14px;display:grid;grid-template-columns:64px 1fr;gap:12px;align-items:center;color:#fff}
+.veh svg{width:64px;height:40px;color:#fff}
+.veh b{font-size:20px;display:block}
+.st{display:inline-block;font-size:13px;font-weight:700;padding:2px 9px;border-radius:99px;border:1.5px solid #8a8a8a;margin-top:4px;color:#ddd}
+.st.disponible{background:var(--cat);color:#111;border-color:var(--cat)}
+.st.en_ruta{background:#fff;color:#111;border-color:#fff}
+.st.ocupado{background:var(--grey);color:#111;border-color:var(--grey)}
+.st.fuera{border-style:dashed}
+.veh small{display:block;color:#b5b5b5;font-size:13px;margin-top:2px}
+nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+nav a{flex:none;padding:12px 16px;text-decoration:none;color:#fff;font-weight:600;border-radius:8px 8px 0 0}
+nav a[aria-current]{background:var(--cat);color:#111}
+#msg{display:none;margin:12px 0}
+</style>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div><h1><span>SCALA</span> TRANSPORTES</h1><p>Solicitudes de recogida y entrega · camión y buseta</p></div>
+      <span style="display:flex;gap:8px;flex-wrap:wrap"><button class="y" data-go="nueva">+ Nueva solicitud</button><button id="salir" class="salir" hidden>Salir</button></span>
+    </div>
+    <div id="flota"><div class="veh"><span></span><span>Cargando flota…</span></div></div>
+    <nav id="tabs">
+      <a href="#calendario">Calendario</a>
+      <a href="#ruta">Vista de chofer</a>
+      <a href="#nueva">Nueva solicitud</a>
+      <a href="#usuarios">Usuarios<span id="nPend"></span></a>
+    </nav>
+  </div>
+</header>
+<div class="haz" aria-hidden="true"></div>
+<div class="wrap"><div id="msg" class="warn" role="alert"></div></div>
+<main>
+
+<style>
+section{padding:20px 0 48px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.bar h2{font-size:24px;margin-right:auto}
+.bar select{width:auto}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px;margin:-6px 0 14px}
+.legend span::before{content:"";display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px;background:var(--c);border:1.5px solid var(--line)}
+#semana{display:grid;gap:10px}
+@media(min-width:1000px){#semana{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.dia{border-top:3px solid var(--line);padding-top:8px;min-height:80px}
+.dia.hoy{border-top:6px solid var(--cat)}
+.dia h3{font-size:15px;margin-bottom:8px;display:flex;justify-content:space-between}
+.dia .libre{font-size:13px;color:var(--mute)}
+.ped{position:relative;display:block;width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:6px;padding:8px 10px 8px 18px;margin-bottom:8px;font-weight:400;min-height:0;overflow:hidden}
+.ped::before,.parada::before{content:"";position:absolute;left:0;top:0;bottom:0;width:8px;background:var(--u)}
+.ped.cancelado,.ped.entregado{opacity:.5}
+.ped .h{display:flex;justify-content:space-between;gap:6px;font-size:13px;font-weight:700}
+.ped .p{display:block;font-weight:700;margin:2px 0 0}
+.ped .q{display:block;font-size:13px}
+.ped .r{display:block;font-size:13px;color:var(--mute);overflow-wrap:anywhere}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.tag{font-size:12px;font-weight:700;padding:1px 6px;border-radius:4px;border:1px solid var(--line);white-space:nowrap}
+.tag.choque{background:var(--blk);color:var(--cat);border-color:var(--cat)}
+.tag.urg{background:var(--cat);color:#111;border-color:#111}
+#pendientes{margin-top:28px}
+</style>
+<section id="calendario" class="wrap" hidden>
+  <div class="bar">
+    <h2 id="rango">Semana</h2>
+    <button id="prev" aria-label="Semana anterior">←</button>
+    <button id="hoyBtn">Hoy</button>
+    <button id="next" aria-label="Semana siguiente">→</button>
+    <select id="fVeh" aria-label="Filtrar vehículo"><option value="">Todos los vehículos</option><option value="camion">Camión</option><option value="buseta">Buseta</option><option value="sin">Sin asignar</option></select>
+    <select id="fProy" aria-label="Filtrar proyecto"><option value="">Todos los proyectos</option></select>
+  </div>
+  <div class="legend"><span style="--c:#c9c9c9">Baja</span><span style="--c:#fff">Normal</span><span style="--c:#FFCD11">Alta</span><span style="--c:var(--haz)">Urgente</span></div>
+  <div id="semana"></div>
+  <div id="pendientes"></div>
+</section>
+
+<style>
+body.chofer #flota,body.chofer .top p,body.chofer [data-go]{display:none}
+body.chofer header{padding-top:12px}
+body.chofer .top h1{font-size:28px}
+#ruta{max-width:600px}
+.leg{display:grid;grid-template-columns:90px 1fr;gap:4px 10px;margin:10px 0;font-size:15px}
+.leg dt{font-weight:700;font-size:13px;color:var(--mute)}
+.leg dd{margin:0;overflow-wrap:anywhere}
+.maps{font-size:14px;margin-left:6px;color:inherit;font-weight:600}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.acts button{flex:1 1 140px}
+.adj{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.adj a{display:grid;gap:4px;width:104px;text-decoration:none;color:inherit;font-size:12px;border:1.5px solid var(--line);border-radius:6px;padding:4px;background:var(--card)}
+.adj img,.adj .doc{width:100%;height:72px;object-fit:cover;border-radius:4px;background:var(--plane)}
+.adj .doc{display:grid;place-items:center;font-weight:800;font-size:15px;background:var(--blk);color:var(--cat)}
+.adj span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.adj b{font-weight:700}
+.elegir{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.elegir button{min-height:150px;display:grid;justify-items:center;align-content:center;gap:10px;font-size:24px;font-weight:800;border-width:3px;border-radius:18px;background:var(--cat);color:#111;border-color:#111}
+.elegir svg{width:100px;height:62px;color:#111}
+.perfil{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.ava{width:76px;height:76px;border-radius:50%;background:var(--cat);display:grid;place-items:center;border:3px solid var(--ink);flex:none}
+.ava svg{width:50px;height:32px;color:#111}
+.perfil h2{font-size:30px}
+.perfil button{min-height:36px;font-size:14px;padding:0 10px;margin-top:6px}
+.historias{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px}
+.hist{flex:1 0 72px;display:grid;justify-items:center;gap:6px;background:none;border:0;padding:0;font-size:14px;font-weight:700;min-height:0}
+.hist i{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;border:3px solid var(--plane);background:var(--card)}
+.hist i svg{width:30px;height:30px}
+.hist[aria-pressed=true] i{border:4px solid var(--cat);background:var(--blk);color:var(--cat)}
+.ubic{display:flex;gap:8px;margin-bottom:6px}
+.dia-t{font-size:16px;font-weight:800;margin:24px 0 10px;display:flex;align-items:center;gap:8px}
+.dia-t span{background:var(--blk);color:var(--cat);border-radius:99px;padding:0 10px;font-size:14px}
+.post{background:var(--card);border:1.5px solid var(--line);border-radius:18px;margin-bottom:18px;overflow:hidden}
+.banner{background:var(--haz);padding:7px 12px}
+.banner b{background:#111;color:var(--cat);font-weight:800;padding:3px 12px;border-radius:6px;font-size:15px}
+.prog{display:flex;gap:5px;padding:12px 12px 0}
+.prog span{flex:1;height:6px;border-radius:3px;background:var(--plane)}
+.prog span.on{background:var(--cat)}
+.phead{display:flex;gap:10px;align-items:center;padding:10px 12px}
+.ini{width:46px;height:46px;border-radius:50%;background:var(--blk);color:var(--cat);display:grid;place-items:center;font-weight:800;flex:none;border:2px solid var(--cat);font-size:15px}
+.phead b{display:block;font-size:17px;line-height:1.2}
+.phead small{color:var(--mute);font-size:14px}
+.hora{margin-left:auto;font-size:24px;font-weight:800;flex:none}
+.pasos{padding:0 12px}
+.paso{display:grid;grid-template-columns:42px 1fr 58px;gap:10px;align-items:center;padding:10px 0}
+.paso+.paso{border-top:1px dashed var(--grey)}
+.num{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;background:var(--plane)}
+.paso.hecho .num{background:var(--cat);color:#111}
+.paso.hecho p{text-decoration:line-through;color:var(--mute)}
+.paso em{font-style:normal;font-size:13px;font-weight:800;color:var(--mute);display:block}
+.paso p{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere;line-height:1.25}
+.ir{display:grid;justify-items:center;align-content:center;width:58px;height:58px;border-radius:50%;background:var(--blk);color:var(--cat);text-decoration:none;font-size:12px;font-weight:800}
+.ir svg{width:22px;height:22px}
+.info{padding:0 12px;font-size:16px}
+.info p{margin:6px 0}
+.iconos{display:flex;gap:4px;padding:6px 6px 0;border-top:1px solid var(--plane);margin-top:8px}
+.iconos button,.iconos a{flex:1;display:grid;justify-items:center;align-content:center;gap:2px;border:0;background:none;font-size:13px;font-weight:700;min-height:62px;padding:6px 0;color:inherit;text-decoration:none;border-radius:10px}
+.iconos svg{width:28px;height:28px}
+.iconos [aria-pressed=true]{background:var(--cat);color:#111}
+.grande{display:flex;align-items:center;justify-content:center;gap:10px;width:calc(100% - 24px);margin:8px 12px 12px;min-height:66px;font-size:21px;font-weight:800;border-radius:14px;background:var(--cat);color:#111;border:2px solid #111}
+.grande svg{width:30px;height:30px}
+.fotos{padding:0 12px}
+.fotos img{width:100%;border-radius:10px;margin-top:8px;display:block}
+.fotos a{display:block;margin-top:8px;font-weight:700;color:inherit}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--blk);color:#fff;border:2px solid var(--cat);border-radius:14px;padding:8px 8px 8px 16px;display:none;align-items:center;gap:12px;font-weight:700;z-index:8;width:max-content;max-width:calc(100% - 24px)}
+#toast.on{display:flex}
+#toast button{background:var(--cat);color:#111;border-color:var(--cat)}
+</style>
+<section id="ruta" class="wrap" hidden>
+  <div id="rElegir" hidden>
+    <h2 style="font-size:28px;margin-top:6px">¿Qué maneja usted?</h2>
+    <div class="elegir"><button data-v="camion"><span data-ico="camion"></span>Camión</button><button data-v="buseta"><span data-ico="buseta"></span>Buseta</button></div>
+  </div>
+  <div id="rPanel" hidden>
+    <div class="perfil"><div class="ava" id="rAva"></div><div><h2 id="rNom"></h2><button id="cambiar">Cambiar vehículo</button></div></div>
+    <div class="historias" id="miEstado" aria-label="Mi estado">
+      <button class="hist" data-s="disponible"><i data-ico="libre"></i>Libre</button>
+      <button class="hist" data-s="en_ruta"><i data-ico="camino"></i>En camino</button>
+      <button class="hist" data-s="ocupado"><i data-ico="pausa"></i>Ocupado</button>
+      <button class="hist" data-s="fuera"><i data-ico="fuera"></i>No trabajo</button>
+    </div>
+    <div class="ubic"><input id="miUbic" placeholder="¿Dónde está? Ej.: Pavas" aria-label="Dónde estoy"><button id="ubicBtn" class="pri">Enviar</button></div>
+    <div id="miRuta"></div>
+  </div>
+</section>
+<div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">Deshacer</button></div>
+<input type="file" id="fotoIn" accept="image/*" hidden>
+
+<style>
+form{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-width:900px}
+form .full{grid-column:1/-1}
+fieldset{grid-column:1/-1;border:0;border-top:3px solid var(--ink);padding:14px 0 0;margin:0;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+legend{font-weight:800;font-size:18px;padding:0 8px 0 0}
+legend i{font-style:normal;display:inline-block;background:var(--cat);color:#111;width:28px;height:28px;border-radius:50%;text-align:center;line-height:28px;margin-right:8px;font-size:15px}
+.urg{display:flex;flex-wrap:wrap;gap:6px}
+.urg label{flex:1 1 100px;margin:0;border:1.5px solid var(--line);border-radius:6px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-size:15px}
+.urg input{width:auto;min-height:0}
+.urg label:has(input:checked){background:var(--cat);color:#111;border-color:#111}
+#aviso{display:none}
+.drop{border:2px dashed var(--line);border-radius:10px;padding:18px;text-align:center;background:var(--plane)}
+.drop.over{border-color:var(--cat);background:var(--blk);color:#fff}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop label{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:6px;background:var(--ink);color:var(--bg);cursor:pointer;margin:6px 0}
+.drop input:focus-visible+label{outline:3px solid var(--cat);outline-offset:2px}
+#lista{display:grid;gap:8px;margin-top:10px}
+.fila{display:grid;grid-template-columns:56px 1fr minmax(0,170px) 44px;gap:8px;align-items:center;border:1.5px solid var(--line);border-radius:8px;padding:6px;background:var(--card)}
+.fila img,.fila .doc{width:56px;height:44px;object-fit:cover;border-radius:4px;display:grid;place-items:center;background:var(--blk);color:var(--cat);font-weight:800;font-size:12px}
+.fila span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.fila select{min-height:40px;padding:4px 6px;font-size:14px}
+.fila button{min-height:40px;padding:0}
+@media(max-width:520px){.fila{grid-template-columns:56px 1fr 44px}.fila select{grid-column:1/-1}}
+</style>
+<section id="nueva" class="wrap" hidden>
+  <h2 style="font-size:28px;margin-bottom:6px">Nueva solicitud de transporte</h2>
+  <p class="mute" style="margin:0 0 18px">Queda visible para todos y para los choferes al guardarla.</p>
+  <form id="fNueva" novalidate>
+    <fieldset>
+      <legend><i>1</i>Proyecto que solicita</legend>
+      <div><label for="nProy">Proyecto *</label><select id="nProy" required><option value="">Elija el proyecto…</option></select></div>
+      <div id="nuevoProyBox" hidden><label for="nProyNuevo">Nombre del proyecto nuevo *</label><input id="nProyNuevo" placeholder="Ej.: Hospital México – Hemodinamia"></div>
+      <div><label for="nSolic">Persona que solicita *</label><input id="nSolic" autocomplete="name" placeholder="Su nombre"></div>
+      <div><label for="nContacto">Contacto en sitio y teléfono</label><input id="nContacto" placeholder="Nombre · 8888-8888"></div>
+    </fieldset>
+    <fieldset>
+      <legend><i>2</i>Recogida y entrega</legend>
+      <div class="full"><label for="nOrigen">Recoger en *</label><input id="nOrigen" required placeholder="Dirección o lugar conocido"></div>
+      <div class="full"><label for="nDestino">Entregar en *</label><input id="nDestino" required placeholder="Dirección o lugar conocido"></div>
+      <div><label for="nFecha">Fecha *</label><input id="nFecha" type="date" required></div>
+      <div><label for="nHora">Hora de recogida *</label><input id="nHora" type="time" required value="08:00"></div>
+      <div><label for="nDur">Duración estimada</label><select id="nDur"><option value="1">1 hora</option><option value="2" selected>2 horas</option><option value="3">3 horas</option><option value="4">Medio día</option><option value="8">Día completo</option></select></div>
+      <div><label for="nVeh">Vehículo</label><select id="nVeh"><option value="">Cualquiera</option><option value="camion">Camión</option><option value="buseta">Buseta</option></select></div>
+      <div class="full"><label>Urgencia *</label>
+        <div class="urg">
+          <label><input type="radio" name="urg" value="baja">Baja</label>
+          <label><input type="radio" name="urg" value="normal" checked>Normal</label>
+          <label><input type="radio" name="urg" value="alta">Alta</label>
+          <label><input type="radio" name="urg" value="urgente">Urgente</label>
+        </div>
+      </div>
+      <div class="full"><label for="nCarga">Qué se transporta</label><input id="nCarga" placeholder="Ej.: 3 cajas de equipo médico, 2 personas"></div>
+      <div class="full"><label for="nNotas">Notas para el chofer</label><textarea id="nNotas" rows="2"></textarea></div>
+    </fieldset>
+    <fieldset>
+      <legend><i>3</i>Adjuntos</legend>
+      <div class="full">
+        <div class="drop" id="drop">
+          <div><b>Fotos, órdenes de compra o documentos</b></div>
+          <input type="file" id="nArch" multiple accept="image/*,application/pdf,.pdf,.csv,.txt">
+          <label for="nArch">Elegir archivos o tomar foto</label>
+          <div class="mute" style="font-size:13px">o arrastre aquí · imágenes y PDF hasta 32 MB · Word/Excel: guárdelos como PDF</div>
+        </div>
+        <div id="lista"></div>
+      </div>
+    </fieldset>
+    <div id="aviso" class="full warn"></div>
+    <div class="full" style="display:flex;gap:8px;flex-wrap:wrap"><button class="y" type="submit" id="nGuardar">Guardar solicitud</button><button type="reset">Limpiar</button><span id="nOk" class="mute" style="align-self:center"></span></div>
+  </form>
+</section>
+
+<style>
+#modal{position:fixed;inset:0;background:#000a;display:none;align-items:flex-start;justify-content:center;padding:16px;overflow:auto;z-index:9}
+#modal.on{display:flex}
+#mBox{background:var(--bg);border:2px solid var(--line);border-top:8px solid var(--cat);border-radius:12px;max-width:600px;width:100%;padding:18px;margin-top:3vh}
+#mBox h3{font-size:24px}
+.estados{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.estados button[aria-pressed=true]{background:var(--cat);color:#111;border-color:#111}
+.row2{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.addadj{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center}
+</style>
+<style>
+.salir{background:transparent;color:#fff;border-color:#666}
+#login{display:none;max-width:460px;padding-top:28px}
+body[data-rol=login] #login{display:block}
+#login form{grid-template-columns:1fr;gap:14px;max-width:none}
+#lTabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 18px}
+#lTabs button[aria-pressed=true]{background:var(--cat);color:#111;border-color:#111}
+.pass{display:grid;grid-template-columns:1fr auto;gap:6px}
+#lMsg{min-height:1.5em;margin:0;font-weight:600}
+#espera{display:none;max-width:560px;text-align:center;padding-top:40px}
+body[data-rol=espera] #espera{display:block}
+body[data-rol=login] main>section:not(#login),body[data-rol=login] nav,body[data-rol=login] #flota,body[data-rol=login] [data-go],
+body[data-rol=cargando] main>section,body[data-rol=cargando] nav,body[data-rol=cargando] #flota,
+body[data-rol=espera] main>section:not(#espera),body[data-rol=espera] nav,body[data-rol=espera] #flota,body[data-rol=espera] [data-go],
+body[data-rol=camion] nav,body[data-rol=buseta] nav,body[data-rol=camion] #cambiar,body[data-rol=buseta] #cambiar,
+body[data-rol=solicitante] nav a[href="#ruta"],nav a[href="#usuarios"]{display:none!important}
+body[data-rol=admin] nav a[href="#usuarios"]{display:inline-block!important}
+#nPend{background:var(--cat);color:#111;border-radius:99px;padding:0 8px;font-size:13px;margin-left:4px}
+#nPend:empty{display:none}
+nav a[aria-current] #nPend{background:#111;color:var(--cat)}
+#usuarios{max-width:860px}
+.urow{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,220px) auto;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--plane)}
+.urow small{display:block;color:var(--mute);font-size:13px}
+.urow b{display:block}
+.urow .ini{width:44px;height:44px}
+@media(max-width:620px){.urow{grid-template-columns:44px minmax(0,1fr)}.urow select,.urow button{grid-column:2}}
+.uh{font-size:20px;margin:26px 0 6px}
+#uRes button{display:flex;width:100%;justify-content:space-between;align-items:center;margin-top:6px;font-weight:600}
+</style>
+<section id="login" class="wrap">
+  <h2 style="font-size:30px">Bienvenido</h2>
+  <p class="mute" style="margin:6px 0 0">Entre con su correo. Si es su primera vez, cree su cuenta y el administrador le dará acceso.</p>
+  <div id="lTabs"><button type="button" data-modo="entrar">Entrar</button><button type="button" data-modo="crear">Crear cuenta</button></div>
+  <form id="fLogin" novalidate>
+    <div id="lNomBox" hidden><label for="lNom">Su nombre completo</label><input id="lNom" autocomplete="name"></div>
+    <div><label for="lMail">Correo</label><input id="lMail" type="email" inputmode="email" autocomplete="email" autocapitalize="off"></div>
+    <div><label for="lPass">Contraseña</label><div class="pass"><input id="lPass" type="password" autocomplete="current-password"><button type="button" id="lVer">Ver</button></div></div>
+    <button class="y" id="lBtn" type="submit" style="min-height:56px;font-size:19px">Entrar</button>
+    <p id="lMsg" role="status"></p>
+  </form>
+  <p class="mute" style="font-size:14px">¿Olvidó su contraseña? Pídale al administrador que se la restablezca.</p>
+</section>
+<section id="espera" class="wrap">
+  <div style="width:72px;margin:0 auto;color:var(--cat)" data-ico="pausa"></div>
+  <h2 style="font-size:30px;margin:12px 0">Acceso pendiente</h2>
+  <p style="font-size:18px">Hola <b id="eNom"></b>. Su solicitud ya le llegó al administrador de SCALA TRANSPORTES. Cuando le dé acceso, esta pantalla se abre sola.</p>
+  <button id="salir2" style="margin-top:10px">Salir</button>
+</section>
+<section id="usuarios" class="wrap" hidden>
+  <h2 style="font-size:28px;margin-bottom:6px">Usuarios y accesos</h2>
+  <p class="mute" style="margin:0 0 6px">Cada persona abre el link, crea su cuenta y aparece aquí como pendiente. Usted le da acceso y elige su función: los choferes entran directo a la vista de su vehículo.</p>
+  <h3 class="uh">Esperando acceso</h3><div id="uPend"></div>
+  <h3 class="uh">Con acceso</h3><div id="uLista"></div>
+</section>
+</main>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="mTit"><div id="mBox"></div></div>
+
+<script src="config.js"></script>
+<script src="js/supabase.js"></script>
+<script>
+{
+const VEH={camion:"Camión",buseta:"Buseta"};
+const EST={pendiente:"Pendiente",asignado:"Asignado",en_ruta:"En camino",recogido:"Recogido",entregado:"Entregado",cancelado:"Cancelado"};
+const FEST={disponible:"Disponible",en_ruta:"En ruta",ocupado:"Ocupado",fuera:"Fuera de servicio"};
+const URG={baja:"#c9c9c9",normal:"#ffffff",alta:"#FFCD11",urgente:"var(--haz)"};
+const UORD={urgente:0,alta:1,normal:2,baja:3};
+const TADJ=["Orden de compra","Foto de la carga","Comprobante de entrega","Documento"];
+const OKTYPE=t=>/^image\//.test(t)||t==="application/pdf"||t==="text/csv"||t==="text/plain";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ymd=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split("-").map(Number);return new Date(a,b-1,c)};
+const DIAS=["dom","lun","mar","mié","jue","vie","sáb"];
+const MES=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
+const fDia=s=>{if(!s)return"";const d=parse(s);return DIAS[d.getDay()]+" "+d.getDate()+" "+MES[d.getMonth()]};
+const mins=h=>{const[a,b]=(h||"00:00").split(":").map(Number);return a*60+b};
+const kb=n=>n>1048576?(n/1048576).toFixed(1)+" MB":Math.max(1,Math.round(n/1024))+" KB";
+const slug=s=>s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"p";
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const maps=q=>`<a class="maps" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}" target="_blank" rel="noopener">Maps</a> · <a class="maps" href="https://waze.com/ul?q=${encodeURIComponent(q)}&navigate=yes" target="_blank" rel="noopener">Waze</a>`;
+
+let sb=null,assets=false,me=null,miPerfil=null,pedidos=[],flota={},catalogo=[],perfiles={};
+let lunes=(()=>{const d=new Date();d.setHours(0,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d})();
+let soy=store.get("soy")||"";
+let pend=[]; // archivos elegidos en el formulario
+
+function err(t){const m=$("#msg");m.textContent=t;m.style.display=t?"block":"none"}
+
+/* ---- proyectos: catálogo + los usados en pedidos ---- */
+function proyectos(){return[...new Set([...catalogo,...pedidos.map(p=>p.proyecto)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,"es"))}
+function fillProy(){
+  const ps=proyectos(),s=$("#nProy"),cur=s.value;
+  s.innerHTML='<option value="">Elija el proyecto…</option>'+ps.map(p=>`<option${p===cur?" selected":""}>${esc(p)}</option>`).join("")+`<option value="__nuevo"${cur==="__nuevo"?" selected":""}>+ Agregar proyecto nuevo</option>`;
+  if(!cur){const last=store.get("proy");if(last&&ps.includes(last))s.value=last}
+  $("#nuevoProyBox").hidden=s.value!=="__nuevo";
+  const f=$("#fProy"),fc=f.value;
+  f.innerHTML='<option value="">Todos los proyectos</option>'+ps.map(p=>`<option${p===fc?" selected":""}>${esc(p)}</option>`).join("");
+}
+
+/* ---- choques ---- */
+function activos(){return pedidos.filter(p=>p.estado!=="cancelado"&&p.estado!=="entregado")}
+function choques(p,lista=activos()){
+  if(!p.vehiculo)return[];
+  const a=mins(p.hora),b=a+(+p.duracion||2)*60;
+  return lista.filter(q=>q.id!==p.id&&q.vehiculo===p.vehiculo&&q.fecha===p.fecha&&mins(q.hora)<b&&a<mins(q.hora)+(+q.duracion||2)*60);
+}
+
+/* ---- nombres de cuentas ---- */
+function loadNames(){document.querySelectorAll("[data-uid]").forEach(e=>e.textContent=perfiles[e.dataset.uid]?.nombre||"Alguien")}
+const quien=id=>id?`<span data-uid="${esc(id)}">${esc(perfiles[id]?.nombre||"Alguien")}</span>`:"—";
+const safeUrl=u=>/^https:\/\//.test(u||"")?u:"#";
+const solicita=p=>esc(p.solicitante||"")||quien(p.creado_por);
+
+/* ---- adjuntos ---- */
+function adjHtml(list){
+  if(!list?.length)return'<p class="mute" style="margin:4px 0">Sin adjuntos.</p>';
+  return `<div class="adj">${list.map(a=>{const u=esc(safeUrl(a.url));const img=/^image\//.test(a.tipoMime||"");
+    return `<a href="${u}" target="_blank" rel="noopener" title="${esc(a.nombre)}">${img?`<img src="${u}" alt="${esc(a.nombre)}" loading="lazy">`:`<span class="doc">${a.tipoMime==="application/pdf"?"PDF":"DOC"}</span>`}<b>${esc(a.etiqueta||"Documento")}</b><span>${esc(a.nombre)}</span></a>`}).join("")}</div>`;
+}
+/* fotos más livianas: ahorra datos al subir y al ver */
+async function comprimir(file){
+  if(!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size<350000)return file;
+  try{const bmp=await createImageBitmap(file);const k=Math.min(1,1600/Math.max(bmp.width,bmp.height));
+    const c=document.createElement("canvas");c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+    c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);
+    const b=await new Promise(r=>c.toBlob(r,"image/jpeg",.72));
+    return b&&b.size<file.size?new File([b],file.name.replace(/\.\w+$/,"")+".jpg",{type:"image/jpeg"}):file}catch{return file}
+}
+async function subir(files,onStep){
+  const out=[];
+  for(let i=0;i<files.length;i++){
+    const f=files[i];onStep&&onStep(i+1,files.length);
+    const file=await comprimir(f.file);
+    const ext=(file.name.match(/\.(\w{1,5})$/)||[,"bin"])[1].toLowerCase();
+    const path=`${new Date().getFullYear()}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2,8)}.${ext}`;
+    const up=await sb.storage.from("adjuntos").upload(path,file,{contentType:file.type||undefined,upsert:false});
+    if(up.error)throw up.error;
+    const url=sb.storage.from("adjuntos").getPublicUrl(path).data.publicUrl;
+    out.push({path,url,nombre:file.name.slice(0,120),tipoMime:file.type,size:file.size,etiqueta:f.etiqueta,por:me||"",fecha:Date.now()});
+  }
+  return out;
+}
+
+/* ---- flota ---- */
+const ICON={camion:'<svg viewBox="0 0 64 40"><rect x="2" y="6" width="38" height="24" rx="2" fill="#FFCD11" stroke="currentColor" stroke-width="2"/><path d="M40 14h12l8 9v7H40z" fill="#9a9a9a" stroke="currentColor" stroke-width="2"/><circle cx="14" cy="32" r="5" fill="#111" stroke="currentColor" stroke-width="2"/><circle cx="50" cy="32" r="5" fill="#111" stroke="currentColor" stroke-width="2"/></svg>',
+buseta:'<svg viewBox="0 0 64 40"><path d="M4 8h44c6 0 12 8 12 14v8H4z" fill="#FFCD11" stroke="currentColor" stroke-width="2"/><path d="M10 13h8v7h-8zM22 13h8v7h-8zM34 13h8v7h-8z" fill="#111" stroke="currentColor" stroke-width="1.5"/><circle cx="16" cy="32" r="5" fill="#111" stroke="currentColor" stroke-width="2"/><circle cx="48" cy="32" r="5" fill="#111" stroke="currentColor" stroke-width="2"/></svg>'};
+function hace(t){if(!t)return"";const m=Math.round((Date.now()-t)/60000);return m<1?"hace un momento":m<60?`hace ${m} min`:m<1440?`hace ${Math.round(m/60)} h`:`hace ${Math.round(m/1440)} d`}
+function renderFlota(){
+  $("#flota").innerHTML=Object.keys(VEH).map(v=>{
+    const f=flota[v]||{};const cur=pedidos.find(p=>p.id===f.pedido_actual&&p.estado!=="entregado");
+    const hoy=pedidos.filter(p=>p.vehiculo===v&&p.fecha===ymd(new Date())&&!["cancelado","entregado"].includes(p.estado)).length;
+    return `<div class="veh">${ICON[v]}<div><b>${VEH[v]}</b>
+      <span class="st ${esc(f.estado||"")}">${esc(FEST[f.estado]||"Sin reporte")}</span>
+      ${f.ubicacion?`<small>Ubicación: ${esc(f.ubicacion)}</small>`:""}
+      ${cur?`<small>Ahora: ${esc(cur.proyecto)} → ${esc(cur.destino)}</small>`:""}
+      <small>${hoy} pendiente${hoy===1?"":"s"} hoy${f.actualizado?" · actualizado "+hace(Date.parse(f.actualizado)):""}</small></div></div>`}).join("");
+}
+
+/* ---- tarjeta de pedido ---- */
+function card(p,conFecha){
+  const ch=choques(p).length&&!["cancelado","entregado"].includes(p.estado);
+  const n=(p.adjuntos||[]).length;
+  return `<button class="ped ${esc(p.estado)}" style="--u:${URG[p.urgencia]||"#fff"}" data-id="${esc(p.id)}">
+    <span class="h"><span>${conFecha?fDia(p.fecha)+" · ":""}${esc(p.hora||"")} · ${esc(VEH[p.vehiculo]||"Sin asignar")}</span><span class="tag">${esc(EST[p.estado]||p.estado)}</span></span>
+    <span class="p">${esc(p.proyecto)}</span>
+    <span class="q">Solicita: ${solicita(p)}</span>
+    <span class="r">${esc(p.origen)} → ${esc(p.destino)}</span>
+    ${ch||n||p.urgencia==="urgente"?`<span class="tags">${p.urgencia==="urgente"?'<span class="tag urg">URGENTE</span>':""}${ch?'<span class="tag choque">Choque de horario</span>':""}${n?`<span class="tag">${n} adjunto${n>1?"s":""}</span>`:""}</span>`:""}</button>`;
+}
+
+/* ---- calendario ---- */
+function renderCal(){
+  const fv=$("#fVeh").value,fp=$("#fProy").value,hoy=ymd(new Date());
+  const fin=new Date(lunes);fin.setDate(fin.getDate()+6);
+  $("#rango").textContent=`${lunes.getDate()} ${MES[lunes.getMonth()]} – ${fin.getDate()} ${MES[fin.getMonth()]} ${fin.getFullYear()}`;
+  const ok=p=>(!fv||(fv==="sin"?!p.vehiculo:p.vehiculo===fv))&&(!fp||p.proyecto===fp);
+  let html="";
+  for(let i=0;i<7;i++){
+    const d=new Date(lunes);d.setDate(d.getDate()+i);const k=ymd(d);
+    const l=pedidos.filter(p=>p.fecha===k&&ok(p)).sort((a,b)=>mins(a.hora)-mins(b.hora)||UORD[a.urgencia]-UORD[b.urgencia]);
+    html+=`<div class="dia${k===hoy?" hoy":""}"><h3><span>${fDia(k)}</span><span class="mute">${l.length||""}</span></h3>${l.map(p=>card(p)).join("")||'<div class="libre">Libre</div>'}</div>`;
+  }
+  $("#semana").innerHTML=html;
+  const sin=activos().filter(p=>!p.vehiculo&&ok(p)).sort((a,b)=>UORD[a.urgencia]-UORD[b.urgencia]||(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
+  $("#pendientes").innerHTML=sin.length?`<h2 style="font-size:20px;margin-bottom:10px">Sin vehículo asignado (${sin.length})</h2><div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))">${sin.map(p=>card(p,true)).join("")}</div>`:"";
+}
+
+/* ---- vista de chofer: muro tipo red social ---- */
+const SV=(d,w=2.4)=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const ICO={
+  libre:SV('<path d="M5 12.5l4.5 4.5L19 7.5"/>',3),
+  camino:SV('<path d="M3 12h14M12 6l6 6-6 6"/>',3),
+  pausa:SV('<path d="M8 5v14M16 5v14"/>',3.2),
+  fuera:SV('<path d="M6 6l12 12M18 6L6 18"/>',3),
+  ir:SV('<path d="M3 11l18-8-8 18-2-8z"/>'),
+  oir:SV('<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>'),
+  foto:SV('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  tel:SV('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a1 1 0 01-1 1A16 16 0 014 5a1 1 0 011-1z"/>'),
+  ver:SV('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/>'),
+  mas:SV('<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',2.6),
+  mano:SV('<path d="M7 12V6a1.5 1.5 0 013 0v5M10 11V4.5a1.5 1.5 0 013 0V11M13 11V5.5a1.5 1.5 0 013 0V12M16 12V8.5a1.5 1.5 0 013 0V15a6 6 0 01-6 6h-1a6 6 0 01-5-2.7L4 14a1.5 1.5 0 012.5-1.7L7 13"/>'),
+  caja:SV('<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'),
+  ok:SV('<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>')
+};
+const IDX={pendiente:0,asignado:0,en_ruta:1,recogido:2,entregado:3,cancelado:0};
+const ini=s=>String(s||"?").split(/\s+/).filter(w=>w.length>2||/^[A-Z]/.test(w)).slice(0,2).map(w=>w[0]).join("").toUpperCase()||"?";
+const telDe=s=>{const m=String(s||"").match(/\+?\d[\d\s-]{6,}\d/);return m?m[0].replace(/[^\d+]/g,""):""};
+const waze=q=>`https://waze.com/ul?q=${encodeURIComponent(q)}&navigate=yes`;
+let abiertas=new Set(),hablando="";
+function cuando(f){const h=ymd(new Date()),m=new Date();m.setDate(m.getDate()+1);return f===h?"hoy":f===ymd(m)?"mañana":fDia(f)}
+function post(p,libre){
+  const i=IDX[p.estado]??0,u=p.urgencia==="urgente",n=(p.adjuntos||[]).length,tel=telDe(p.contacto),id=esc(p.id);
+  const big=libre?[`data-tomar="${id}"`,ICO.mano,"TOMAR ESTE VIAJE"]:[[`data-paso="${id}" data-to="en_ruta"`,ICO.camino,"SALÍ A RECOGER"],[`data-paso="${id}" data-to="recogido"`,ICO.caja,"YA RECOGÍ"],[`data-paso="${id}" data-to="entregado"`,ICO.ok,"YA ENTREGUÉ"]][i];
+  return `<article class="post">
+  ${u?'<div class="banner"><b>URGENTE</b></div>':p.urgencia==="alta"?'<div class="banner" style="background:var(--cat)"><b>PRIORIDAD ALTA</b></div>':""}
+  ${libre?"":`<div class="prog" aria-label="Avance">${[0,1,2].map(k=>`<span class="${k<i?"on":""}"></span>`).join("")}</div>`}
+  <div class="phead"><span class="ini">${esc(ini(p.proyecto))}</span><span><b>${esc(p.proyecto)}</b><small>${solicita(p)} · ${esc(cuando(p.fecha))}</small></span><span class="hora">${esc(p.hora)}</span></div>
+  <div class="pasos">
+    <div class="paso${i>=2?" hecho":""}"><span class="num">1</span><span><em>RECOGER</em><p>${esc(p.origen)}</p></span><a class="ir" href="${waze(p.origen)}" target="_blank" rel="noopener">${ICO.ir}Ir</a></div>
+    <div class="paso${i>=3?" hecho":""}"><span class="num">2</span><span><em>ENTREGAR</em><p>${esc(p.destino)}</p></span><a class="ir" href="${waze(p.destino)}" target="_blank" rel="noopener">${ICO.ir}Ir</a></div>
+  </div>
+  ${p.carga||p.notas?`<div class="info">${p.carga?`<p><b>Llevar:</b> ${esc(p.carga)}</p>`:""}${p.notas?`<p><b>Nota:</b> ${esc(p.notas)}</p>`:""}</div>`:""}
+  <div class="fotos" id="f-${id}">${abiertas.has(p.id)?fotosHtml(p):""}</div>
+  <div class="iconos">
+    <button data-oir="${id}" aria-pressed="${hablando===p.id}">${ICO.oir}${hablando===p.id?"Parar":"Escuchar"}</button>
+    ${tel?`<a href="tel:${esc(tel)}">${ICO.tel}${esc(tel)}</a>`:""}
+    ${!libre&&assets?`<button data-foto="${id}">${ICO.foto}Foto</button>`:""}
+    ${n?`<button data-ver="${id}" aria-pressed="${abiertas.has(p.id)}">${ICO.ver}${n} archivo${n>1?"s":""}</button>`:""}
+    <button data-id="${id}">${ICO.mas}Más</button>
+  </div>
+  ${big?`<button class="grande" ${big[0]}>${big[1]}${big[2]}</button>`:""}
+  </article>`;
+}
+function fotosHtml(p){return (p.adjuntos||[]).map(a=>{const u=esc(safeUrl(a.url));return /^image\//.test(a.tipoMime||"")?`<a href="${u}" target="_blank" rel="noopener"><img src="${u}" alt="${esc(a.etiqueta||"Foto")}"></a>`:`<a href="${u}" target="_blank" rel="noopener">${esc(a.etiqueta||"Documento")}: ${esc(a.nombre)}</a>`}).join("")}
+function grupo(t,l,libre){return l.length?`<h3 class="dia-t">${t}<span>${l.length}</span></h3>`+l.map(p=>post(p,libre)).join(""):""}
+function renderRuta(){
+  $("#rElegir").hidden=!!soy;$("#rPanel").hidden=!soy;
+  if(!soy)return;
+  if($("#rNom").textContent!==VEH[soy]){$("#rNom").textContent=VEH[soy];$("#rAva").innerHTML=ICON[soy];if(document.activeElement!==$("#miUbic"))$("#miUbic").value=flota[soy]?.ubicacion||""}
+  const f=flota[soy]||{};
+  document.querySelectorAll("#miEstado button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.s===f.estado));
+  const hoy=ymd(new Date()),m=new Date();m.setDate(m.getDate()+1);const man=ymd(m);m.setDate(m.getDate()+6);const lim=ymd(m);
+  const ord=(a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora)||UORD[a.urgencia]-UORD[b.urgencia];
+  const mia=activos().filter(p=>p.vehiculo===soy).sort(ord);
+  const libres=activos().filter(p=>!p.vehiculo&&p.fecha<=lim).sort((a,b)=>UORD[a.urgencia]-UORD[b.urgencia]||ord(a,b));
+  const html=grupo("ATRASADOS",mia.filter(p=>p.fecha<hoy))+grupo("HOY",mia.filter(p=>p.fecha===hoy))+grupo("MAÑANA",mia.filter(p=>p.fecha===man))+grupo("PRÓXIMOS DÍAS",mia.filter(p=>p.fecha>man&&p.fecha<=lim))+grupo("VIAJES LIBRES PARA TOMAR",libres,true);
+  $("#miRuta").innerHTML=html||`<div class="post" style="padding:28px 16px;text-align:center"><div style="width:56px;margin:0 auto;color:var(--cat)">${ICO.ok}</div><p style="font-size:20px;font-weight:800;margin:8px 0 0">No tiene viajes pendientes</p></div>`;
+}
+/* hablar */
+function textoVoz(p){return `${p.urgencia==="urgente"?"Viaje urgente. ":""}Proyecto ${p.proyecto}. ${cuando(p.fecha)} a las ${p.hora}. Recoger en ${p.origen}. Entregar en ${p.destino}.${p.carga?" Llevar: "+p.carga+".":""}${p.notas?" Nota: "+p.notas:""}`.slice(0,1900)}
+async function oir(id){
+  const p=pedidos.find(x=>x.id===id);if(!p)return;
+  if(hablando===id){hablando="";try{speechSynthesis.cancel()}catch{}renderRuta();return}
+  hablando=id;renderRuta();
+  try{
+    await new Promise((ok,no)=>{const u=new SpeechSynthesisUtterance(textoVoz(p));u.lang="es-CR";u.rate=.95;
+      const v=speechSynthesis.getVoices().find(x=>/^es/i.test(x.lang));if(v)u.voice=v;u.onend=ok;u.onerror=no;speechSynthesis.cancel();speechSynthesis.speak(u)});
+  }catch{}
+  if(hablando===id){hablando="";renderRuta()}
+}
+/* aviso con deshacer */
+let undo=null,tTimer=0;
+function toast(msg,fn){$("#tMsg").textContent=msg;undo=fn||null;$("#tUndo").hidden=!fn;$("#toast").classList.add("on");clearTimeout(tTimer);tTimer=setTimeout(()=>{$("#toast").classList.remove("on");undo=null},7000)}
+$("#tUndo").onclick=async()=>{const f=undo;undo=null;$("#toast").classList.remove("on");if(f)await f()};
+/* foto desde el muro */
+let fotoPara="";
+$("#fotoIn").addEventListener("change",async e=>{
+  const file=e.target.files[0];e.target.value="";const id=fotoPara;if(!file||!id||!assets)return;
+  const p=pedidos.find(x=>x.id===id);if(!p)return;
+  toast("Enviando foto…");
+  try{const nuevos=await subir([{file,etiqueta:(IDX[p.estado]??0)>=2?"Comprobante de entrega":"Foto de la carga"}]);
+    const cur=pedidos.find(x=>x.id===id);await setPedido(id,{adjuntos:[...(cur?.adjuntos||[]),...nuevos]});toast("Foto enviada ✓")}
+  catch(x){toast("No se pudo enviar la foto")}
+});
+
+/* ---- escritura ---- */
+async function setPedido(id,cambios){
+  if(!sb)return err("Sin conexión con la base de datos.");
+  const p=pedidos.find(x=>x.id===id),prev=p?{...p}:null;if(p){Object.assign(p,cambios);render()}
+  const{error}=await sb.from("pedidos").update({...cambios,modificado:new Date().toISOString()}).eq("id",id);
+  if(error){if(p)Object.assign(p,prev),render();err("No se pudo guardar: "+error.message)}else err("");
+}
+async function setFlota(v,cambios){
+  if(!sb||!v)return;
+  const c={...cambios,actualizado:new Date().toISOString()};flota[v]={...(flota[v]||{vehiculo:v}),...c};renderFlota();renderRuta();
+  const{error}=await sb.from("flota").update(c).eq("vehiculo",v);
+  if(error)err("No se pudo actualizar el estado: "+error.message);else err("");
+}
+async function avanzar(id,to){
+  const p=pedidos.find(x=>x.id===id);if(!p)return;
+  const h={...(p.historial||{})};h[to]=Date.now();
+  await setPedido(id,{estado:to,historial:h});
+  if(p.vehiculo){
+    if(to==="en_ruta"||to==="recogido")await setFlota(p.vehiculo,{estado:"en_ruta",pedido_actual:id});
+    if(to==="entregado")await setFlota(p.vehiculo,{estado:"disponible",pedido_actual:null,ubicacion:p.destino});
+  }
+}
+
+/* ---- detalle ---- */
+function resumen(p){return `SCALA TRANSPORTES\n${p.proyecto} — ${fDia(p.fecha)} ${p.hora}\nSolicita: ${p.solicitante||""}\nRecoger: ${p.origen}\nEntregar: ${p.destino}\nUrgencia: ${p.urgencia}${p.vehiculo?"\nVehículo: "+VEH[p.vehiculo]:""}${p.carga?"\nCarga: "+p.carga:""}${p.contacto?"\nContacto: "+p.contacto:""}`}
+function abrir(id){
+  const p=pedidos.find(x=>x.id===id);if(!p)return cerrar();
+  const keep=$("#modal").dataset.id===id?$("#aTipo")?.value:"";
+  const ch=choques(p);
+  $("#mBox").innerHTML=`<div style="display:flex;justify-content:space-between;gap:8px;align-items:start"><h3 id="mTit">${esc(p.proyecto)}</h3><button data-cerrar aria-label="Cerrar">✕</button></div>
+  <p class="mute" style="margin:4px 0 0">${fDia(p.fecha)} · ${esc(p.hora)} · ${esc(p.duracion||2)} h aprox. · urgencia ${esc(p.urgencia)}</p>
+  <dl class="leg"><dt>Solicita</dt><dd>${solicita(p)}${p.solicitante&&p.creado_por?` <span class="mute">(cuenta: ${quien(p.creado_por)})</span>`:""}</dd><dt>Recoger</dt><dd>${esc(p.origen)} ${maps(p.origen)}</dd><dt>Entregar</dt><dd>${esc(p.destino)} ${maps(p.destino)}</dd>
+  ${p.carga?`<dt>Carga</dt><dd>${esc(p.carga)}</dd>`:""}${p.contacto?`<dt>Contacto</dt><dd>${esc(p.contacto)}</dd>`:""}${p.notas?`<dt>Notas</dt><dd>${esc(p.notas)}</dd>`:""}</dl>
+  ${ch.length?`<p class="warn">Choca con: ${ch.map(q=>esc(q.proyecto)+" ("+esc(q.hora)+")").join(", ")}</p>`:""}
+  <label>Adjuntos</label>${adjHtml(p.adjuntos)}
+  ${assets?`<div class="addadj"><select id="aTipo" aria-label="Tipo de adjunto">${TADJ.map(t=>`<option${t===keep?" selected":""}>${t}</option>`).join("")}</select><span><input type="file" id="aArch" multiple accept="image/*,application/pdf,.pdf,.csv,.txt" style="position:absolute;width:1px;height:1px;opacity:0"><button type="button" id="aBtn" class="pri">Agregar archivo</button></span></div><p id="aEst" class="mute" style="margin:6px 0 0;font-size:14px"></p>`:'<p class="mute" style="font-size:14px">Su cuenta no puede subir archivos aquí.</p>'}
+  <label style="margin-top:14px">Vehículo</label><div class="estados">${["","camion","buseta"].map(v=>`<button data-veh="${v}" aria-pressed="${(p.vehiculo||"")===v}">${v?VEH[v]:"Sin asignar"}</button>`).join("")}</div>
+  <label>Estado</label><div class="estados">${Object.keys(EST).map(s=>`<button data-est="${s}" aria-pressed="${p.estado===s}">${EST[s]}</button>`).join("")}</div>
+  <label style="margin-top:10px">Reprogramar</label><div class="row2"><input type="date" id="rF" value="${esc(p.fecha)}" aria-label="Fecha"><input type="time" id="rH" value="${esc(p.hora)}" aria-label="Hora"><button id="rG">Guardar</button></div>
+  <div class="acts" style="margin-top:16px"><button id="copiar">Copiar para WhatsApp</button>${me&&(p.creado_por===me||esAdmin)?'<button id="borrar">Eliminar solicitud</button>':""}</div>
+  <p id="mOk" class="mute" style="min-height:1.5em;margin:8px 0 0"></p>`;
+  const wasOpen=$("#modal").dataset.id===id;
+  $("#modal").classList.add("on");$("#modal").dataset.id=id;if(!wasOpen)$("#mBox button").focus();
+  const inp=$("#aArch");
+  if(inp)inp.onchange=async()=>{
+    const fs=[...inp.files].filter(f=>{if(!OKTYPE(f.type)){$("#aEst").textContent=`"${f.name}" no se puede subir: use imagen o PDF.`;return false}return true});
+    if(!fs.length)return;
+    const tipo=$("#aTipo").value;$("#aBtn").disabled=true;
+    try{const nuevos=await subir(fs.map(f=>({file:f,etiqueta:tipo})),(i,n)=>$("#aEst").textContent=`Subiendo ${i} de ${n}…`);
+      const cur=pedidos.find(x=>x.id===id);await setPedido(id,{adjuntos:[...(cur?.adjuntos||[]),...nuevos]});}
+    catch(e){$("#aEst").textContent="No se pudo subir: "+(e?.message||e);$("#aBtn")&&($("#aBtn").disabled=false)}
+  };
+  loadNames();
+}
+function cerrar(){$("#modal").classList.remove("on");$("#modal").dataset.id=""}
+$("#modal").addEventListener("click",async e=>{
+  const id=$("#modal").dataset.id,b=e.target.closest("button");
+  if(e.target.id==="modal"||b?.hasAttribute("data-cerrar"))return cerrar();
+  if(!b)return;
+  const p=pedidos.find(x=>x.id===id);if(!p)return;
+  if(b.id==="aBtn")return $("#aArch").click();
+  if(b.dataset.veh!==undefined){const v=b.dataset.veh;await setPedido(id,{vehiculo:v,estado:v&&p.estado==="pendiente"?"asignado":!v&&p.estado==="asignado"?"pendiente":p.estado})}
+  else if(b.dataset.est)await avanzar(id,b.dataset.est);
+  else if(b.id==="rG")await setPedido(id,{fecha:$("#rF").value,hora:$("#rH").value});
+  else if(b.id==="copiar"){try{await navigator.clipboard.writeText(resumen(p));$("#mOk").textContent="Copiado. Péguelo en el chat."}catch{$("#mOk").textContent="No se pudo copiar en este navegador."}}
+  else if(b.id==="borrar"){if(b.dataset.sure){try{const{error}=await sb.from("pedidos").delete().eq("id",id);if(error)throw error;pedidos=pedidos.filter(x=>x.id!==id);cerrar();render()}catch(x){err("No se pudo eliminar.")}return}b.dataset.sure=1;b.textContent="Toque otra vez para eliminar"}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")cerrar()});
+
+/* ---- render general ---- */
+function render(){fillProy();renderFlota();renderCal();renderRuta();if($("#modal").dataset.id)abrir($("#modal").dataset.id);loadNames()}
+
+/* ---- navegación ---- */
+function ruta(){
+  const h=location.hash.slice(1),r=document.body.dataset.rol,esChofer=!!VEH[r];
+  const vistas=esChofer?["ruta"]:r==="solicitante"?["calendario","nueva"]:r==="admin"?["calendario","ruta","nueva","usuarios"]:["calendario","ruta","nueva"];
+  if(VEH[h]&&!esChofer&&vistas.includes("ruta")){soy=h;store.set("soy",h);renderRuta()}
+  const v=VEH[h]&&vistas.includes("ruta")?"ruta":vistas.includes(h)?h:(esChofer||(soy&&r!=="admin"&&vistas.includes("ruta")))?"ruta":vistas[0];
+  if(h&&h!==v&&!VEH[h]&&r&&r!=="cargando")history.replaceState(null,"","#"+v);
+  document.body.classList.toggle("chofer",v==="ruta");
+  ["calendario","ruta","nueva","usuarios"].forEach(s=>$("#"+s).hidden=s!==v);
+  document.querySelectorAll("#tabs a").forEach(a=>a.toggleAttribute("aria-current",a.getAttribute("href")==="#"+v));
+}
+addEventListener("hashchange",ruta);
+document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>location.hash=b.dataset.go));
+$("#prev").onclick=()=>{lunes.setDate(lunes.getDate()-7);renderCal();asegurarRango()};
+$("#next").onclick=()=>{lunes.setDate(lunes.getDate()+7);renderCal()};
+$("#hoyBtn").onclick=()=>{lunes=new Date();lunes.setHours(0,0,0,0);lunes.setDate(lunes.getDate()-((lunes.getDay()+6)%7));renderCal()};
+$("#fVeh").onchange=renderCal;$("#fProy").onchange=renderCal;
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b||b.closest("#modal")||b.closest("form"))return;
+  if(b.dataset.paso){
+    const id=b.dataset.paso,p=pedidos.find(x=>x.id===id);if(!p)return;const antes=p.estado;b.disabled=true;
+    await avanzar(id,b.dataset.to);
+    toast({en_ruta:"Salió a recoger",recogido:"Recogido",entregado:"Entregado ✓"}[b.dataset.to]||"Listo",()=>setPedido(id,{estado:antes}));return}
+  if(b.dataset.tomar){if(!soy)return err("Elija primero qué vehículo maneja.");const id=b.dataset.tomar;b.disabled=true;await setPedido(id,{vehiculo:soy,estado:"asignado"});toast("Viaje tomado ✓",()=>setPedido(id,{vehiculo:"",estado:"pendiente"}));return}
+  if(b.id==="salir"||b.id==="salir2"){sb?.auth.signOut();return}
+  if(b.dataset.oir)return oir(b.dataset.oir);
+  if(b.dataset.foto){fotoPara=b.dataset.foto;$("#fotoIn").click();return}
+  if(b.dataset.ver){const id=b.dataset.ver;abiertas.has(id)?abiertas.delete(id):abiertas.add(id);renderRuta();return}
+  if(b.id==="cambiar"){soy="";store.set("soy","");if(VEH[location.hash.slice(1)])history.replaceState(null,"","#ruta");renderRuta();return}
+  if(b.dataset.id)return abrir(b.dataset.id);
+  if(b.dataset.v){soy=b.dataset.v;store.set("soy",soy);$("#rNom").textContent="";renderRuta();return}
+  if(b.dataset.s){if(!soy)return err("Elija primero qué vehículo maneja.");await setFlota(soy,{estado:b.dataset.s});return}
+  if(b.id==="ubicBtn"){if(!soy)return err("Elija primero qué vehículo maneja.");await setFlota(soy,{ubicacion:$("#miUbic").value.trim()});b.textContent="Enviado ✓";setTimeout(()=>b.textContent="Enviar",1500)}
+});
+
+/* ---- formulario ---- */
+const F=$("#fNueva");
+$("#nFecha").value=ymd(new Date());
+$("#nSolic").value=store.get("solic")||"";
+$("#nProy").addEventListener("change",()=>{$("#nuevoProyBox").hidden=$("#nProy").value!=="__nuevo";if(!$("#nuevoProyBox").hidden)$("#nProyNuevo").focus()});
+function proyElegido(){const v=$("#nProy").value;return v==="__nuevo"?$("#nProyNuevo").value.trim():v}
+function borrador(){
+  return{proyecto:proyElegido(),solicitante:$("#nSolic").value.trim(),contacto:$("#nContacto").value.trim(),origen:$("#nOrigen").value.trim(),destino:$("#nDestino").value.trim(),
+  fecha:$("#nFecha").value,hora:$("#nHora").value,duracion:+$("#nDur").value,vehiculo:$("#nVeh").value,urgencia:F.querySelector("[name=urg]:checked")?.value||"normal",
+  carga:$("#nCarga").value.trim(),notas:$("#nNotas").value.trim()};
+}
+function revisar(){
+  const p=borrador(),a=$("#aviso");let t="";
+  if(p.fecha&&p.hora){
+    if(p.vehiculo){const c=choques(p);if(c.length)t=`El ${VEH[p.vehiculo].toLowerCase()} ya tiene ${c.length} pedido(s) en ese horario: ${c.map(q=>q.proyecto+" "+q.hora).join(", ")}. Puede guardar igual o elegir otra hora.`}
+    else if(!Object.keys(VEH).some(v=>!choques({...p,vehiculo:v}).length))t="Ambos vehículos tienen pedidos en ese horario. Puede guardar igual; quedará en la lista sin asignar.";
+  }
+  a.textContent=t;a.style.display=t?"block":"none";
+}
+F.addEventListener("input",revisar);F.addEventListener("change",revisar);
+
+/* archivos del formulario */
+const urls=new Map();
+function renderLista(){
+  $("#lista").innerHTML=pend.map((f,i)=>{const img=/^image\//.test(f.file.type);
+    if(img&&!urls.has(f.file))urls.set(f.file,URL.createObjectURL(f.file));
+    return `<div class="fila">${img?`<img src="${urls.get(f.file)}" alt="">`:`<span class="doc">PDF</span>`}<span title="${esc(f.file.name)}">${esc(f.file.name)} <span class="mute">· ${kb(f.file.size)}</span></span><select data-i="${i}" aria-label="Tipo de adjunto">${TADJ.map(t=>`<option${t===f.etiqueta?" selected":""}>${t}</option>`).join("")}</select><button type="button" data-quitar="${i}" aria-label="Quitar">✕</button></div>`}).join("");
+}
+function agregar(files){
+  const malos=[];
+  for(const file of files){
+    if(!OKTYPE(file.type)){malos.push(file.name);continue}
+    if(file.size>32*1048576){malos.push(file.name+" (muy grande)");continue}
+    pend.push({file,etiqueta:/^image\//.test(file.type)?"Foto de la carga":"Orden de compra"});
+  }
+  $("#nOk").textContent=malos.length?"No se agregó: "+malos.join(", ")+". Use imágenes o PDF.":"";
+  renderLista();
+}
+$("#nArch").addEventListener("change",e=>{agregar([...e.target.files]);e.target.value=""});
+const drop=$("#drop");
+drop.addEventListener("dragover",e=>{e.preventDefault();drop.classList.add("over")});
+drop.addEventListener("dragleave",()=>drop.classList.remove("over"));
+drop.addEventListener("drop",e=>{e.preventDefault();drop.classList.remove("over");agregar([...e.dataTransfer.files])});
+$("#lista").addEventListener("change",e=>{const i=e.target.dataset.i;if(i!==undefined)pend[i].etiqueta=e.target.value});
+$("#lista").addEventListener("click",e=>{const b=e.target.closest("[data-quitar]");if(b){pend.splice(+b.dataset.quitar,1);renderLista()}});
+
+F.addEventListener("reset",()=>setTimeout(()=>{$("#nFecha").value=ymd(new Date());$("#nSolic").value=store.get("solic")||"";pend=[];renderLista();$("#nuevoProyBox").hidden=true;revisar()}));
+F.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const p=borrador(),falta=[!p.proyecto&&"proyecto",!p.solicitante&&"persona que solicita",!p.origen&&"lugar de recogida",!p.destino&&"lugar de entrega",!p.fecha&&"fecha",!p.hora&&"hora"].filter(Boolean);
+  if(falta.length){$("#nOk").textContent="Falta: "+falta.join(", ");return}
+  if(!sb||!me){err("No hay conexión con la base de datos; la solicitud no se guardó.");return}
+  if(pend.length&&!assets){$("#nOk").textContent="Su cuenta no puede subir archivos; quite los adjuntos para guardar.";return}
+  $("#nGuardar").disabled=true;
+  try{
+    const adjuntos=pend.length?await subir(pend,(i,n)=>$("#nOk").textContent=`Subiendo archivo ${i} de ${n}…`):[];
+    if($("#nProy").value==="__nuevo"&&!proyectos().includes(p.proyecto)){
+      await sb.from("proyectos").insert({nombre:p.proyecto});
+    }
+    const ins=await sb.from("pedidos").insert({...p,adjuntos,estado:p.vehiculo?"asignado":"pendiente",historial:{creado:Date.now()}}).select().single();
+    if(ins.error)throw ins.error;upsertPedido(ins.data);render();
+    store.set("solic",p.solicitante);store.set("proy",p.proyecto);
+    $("#nOk").textContent="Guardada ✓";F.reset();
+    lunes=parse(p.fecha);lunes.setDate(lunes.getDate()-((lunes.getDay()+6)%7));
+    setTimeout(()=>{location.hash="calendario";$("#nOk").textContent="";$("#nProy").value=p.proyecto},700);
+  }catch(x){$("#nOk").textContent="No se pudo guardar: "+(x?.message||x)}
+  $("#nGuardar").disabled=false;
+});
+
+/* ---- accesos y roles ---- */
+let esAdmin=false,canal=null,desdeCargado="",ocultoDesde=0;
+const ROLES={solicitante:"Pide transporte (proyectos)",camion:"Chofer del camión",buseta:"Chofer de la buseta",admin:"Administrador"};
+const CORREO_ADMIN="daniel.moreno@scala.cr";
+function aplicarRol(){
+  const r=!sb?"":!me?"login":!miPerfil?"cargando":miPerfil.rol==="pendiente"?"espera":(ROLES[miPerfil.rol]?miPerfil.rol:"espera");
+  esAdmin=r==="admin";assets=!!miPerfil&&miPerfil.rol!=="pendiente";
+  document.body.dataset.rol=r;
+  if(VEH[r]&&soy!==r){soy=r;store.set("soy",r);$("#rNom").textContent=""}
+  $("#eNom").textContent=miPerfil?.nombre||"";
+  if(miPerfil?.nombre&&!$("#nSolic").value)$("#nSolic").value=miPerfil.nombre;
+  $("#salir").hidden=!me;
+  ruta();renderRuta();if(esAdmin)renderUsuarios();
+}
+function renderUsuarios(){
+  const todos=Object.values(perfiles);
+  const fila=m=>{const fijo=m.email===CORREO_ADMIN||m.id===me;
+    return `<div class="urow"><span class="ini">${esc(ini(m.nombre||m.email))}</span><span><b>${esc(m.nombre||"Sin nombre")}</b><small>${esc(m.email||"")} · ${m.rol==="pendiente"?"pidió acceso "+hace(Date.parse(m.creado)):esc(ROLES[m.rol]||m.rol)}</small></span>
+    ${fijo?"<span></span><span></span>":`<select data-rolde="${esc(m.id)}" aria-label="Función">${Object.entries(ROLES).map(([k,t])=>`<option value="${k}"${(m.rol==="pendiente"?"solicitante":m.rol)===k?" selected":""}>${t}</option>`).join("")}</select>
+    ${m.rol!=="pendiente"?`<button data-revocar="${esc(m.id)}">Quitar acceso</button>`:`<button class="y" data-aprobar="${esc(m.id)}">Dar acceso</button>`}`}</div>`};
+  const pend=todos.filter(m=>m.rol==="pendiente").sort((a,b)=>(b.creado||"").localeCompare(a.creado||"")),ok=todos.filter(m=>m.rol!=="pendiente").sort((a,b)=>(a.nombre||"").localeCompare(b.nombre||"","es"));
+  $("#uPend").innerHTML=pend.map(fila).join("")||'<p class="mute">Nadie esperando.</p>';
+  $("#uLista").innerHTML=ok.map(fila).join("")||'<p class="mute">Todavía nadie.</p>';
+  $("#nPend").textContent=pend.length||"";
+}
+async function setRol(id,rol){
+  const m=perfiles[id];const antes=m?.rol;if(m){m.rol=rol;renderUsuarios()}
+  const{error}=await sb.from("perfiles").update({rol}).eq("id",id);
+  if(error){if(m){m.rol=antes;renderUsuarios()}err("No se pudo cambiar el acceso: "+error.message)}else err("");
+}
+$("#usuarios").addEventListener("change",e=>{const id=e.target.dataset.rolde;if(id&&perfiles[id]?.rol!=="pendiente")setRol(id,e.target.value)});
+$("#usuarios").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.aprobar){const sel=document.querySelector(`[data-rolde="${CSS.escape(b.dataset.aprobar)}"]`);setRol(b.dataset.aprobar,sel?.value||"solicitante")}
+  if(b.dataset.revocar){if(b.dataset.sure)setRol(b.dataset.revocar,"pendiente");else{b.dataset.sure=1;b.textContent="Toque otra vez"}}
+});
+
+/* ---- datos: carga inicial + cambios en vivo (solo llegan diferencias: pocos datos) ---- */
+function haceDias(n){const d=new Date();d.setDate(d.getDate()-n);return ymd(d)}
+function upsertPedido(r){const i=pedidos.findIndex(x=>x.id===r.id);i<0?pedidos.push(r):pedidos[i]=r}
+async function cargarTodo(){
+  desdeCargado=haceDias(120);
+  const[a,b,c,d]=await Promise.all([
+    sb.from("pedidos").select("*").gte("fecha",desdeCargado),
+    sb.from("flota").select("*"),
+    sb.from("proyectos").select("nombre"),
+    sb.from("perfiles").select("id,nombre,email,rol,creado")]);
+  if(a.error)return err("No se pudieron leer las solicitudes: "+a.error.message);
+  pedidos=a.data||[];flota={};(b.data||[]).forEach(f=>flota[f.vehiculo]=f);catalogo=(c.data||[]).map(x=>x.nombre);
+  perfiles={};(d.data||[]).forEach(x=>perfiles[x.id]=x);if(perfiles[me])miPerfil=perfiles[me];
+  err("");render();aplicarRol();
+}
+async function asegurarRango(){
+  const desde=ymd(lunes);if(!sb||!desdeCargado||desde>=desdeCargado)return;
+  const{data}=await sb.from("pedidos").select("*").gte("fecha",desde).lt("fecha",desdeCargado);
+  desdeCargado=desde;(data||[]).forEach(upsertPedido);renderCal();
+}
+function escuchar(){
+  if(canal)sb.removeChannel(canal);
+  canal=sb.channel("scala")
+    .on("postgres_changes",{event:"*",schema:"public",table:"pedidos"},x=>{if(x.eventType==="DELETE")pedidos=pedidos.filter(p=>p.id!==x.old.id);else upsertPedido(x.new);render()})
+    .on("postgres_changes",{event:"*",schema:"public",table:"flota"},x=>{if(x.new?.vehiculo){flota[x.new.vehiculo]=x.new;renderFlota();renderRuta()}})
+    .on("postgres_changes",{event:"INSERT",schema:"public",table:"proyectos"},x=>{catalogo.push(x.new.nombre);fillProy()})
+    .on("postgres_changes",{event:"*",schema:"public",table:"perfiles"},x=>{
+      if(x.eventType==="DELETE"){delete perfiles[x.old.id];}
+      else{perfiles[x.new.id]=x.new;if(x.new.id===me){miPerfil=x.new;if(x.new.rol!=="pendiente"&&!desdeCargado){aplicarRol();cargarTodo().then(escuchar);return}}}
+      aplicarRol();loadNames()})
+    .subscribe(st=>{if(st==="CHANNEL_ERROR"||st==="TIMED_OUT")setTimeout(()=>me&&escuchar(),5000)});
+}
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden){ocultoDesde=Date.now();return}
+  if(me&&miPerfil?.rol!=="pendiente"&&ocultoDesde&&Date.now()-ocultoDesde>60000){cargarTodo();escuchar()}
+});
+
+/* ---- inicio de sesión ---- */
+const AERR=m=>/Invalid login/i.test(m)?"Correo o contraseña incorrectos.":/already registered|already been registered/i.test(m)?"Ese correo ya tiene cuenta. Toque “Entrar”.":/Password should|at least 6/i.test(m)?"La contraseña debe tener al menos 6 letras o números.":/not confirmed/i.test(m)?"Falta confirmar el correo: revise su bandeja de entrada.":/rate limit|too many/i.test(m)?"Demasiados intentos. Espere un minuto.":/valid email|invalid format/i.test(m)?"Revise que el correo esté bien escrito.":/fetch|network/i.test(m)?"Sin conexión a internet.":m;
+let modoLogin="entrar";
+function pintarLogin(){
+  document.querySelectorAll("#lTabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.modo===modoLogin));
+  $("#lNomBox").hidden=modoLogin!=="crear";$("#lBtn").textContent=modoLogin==="crear"?"Crear mi cuenta":"Entrar";
+  $("#lPass").autocomplete=modoLogin==="crear"?"new-password":"current-password";$("#lMsg").textContent="";
+}
+$("#lTabs").addEventListener("click",e=>{const b=e.target.closest("button");if(b){modoLogin=b.dataset.modo;pintarLogin()}});
+$("#lVer").addEventListener("click",()=>{const i=$("#lPass");i.type=i.type==="password"?"text":"password";$("#lVer").textContent=i.type==="password"?"Ver":"Ocultar"});
+$("#fLogin").addEventListener("submit",async e=>{
+  e.preventDefault();if(!sb)return;
+  const email=$("#lMail").value.trim().toLowerCase(),password=$("#lPass").value,nombre=$("#lNom").value.trim();
+  if(!email||!password)return $("#lMsg").textContent="Escriba su correo y su contraseña.";
+  if(modoLogin==="crear"&&!nombre)return $("#lMsg").textContent="Escriba su nombre.";
+  $("#lBtn").disabled=true;$("#lMsg").textContent="Un momento…";
+  const r=modoLogin==="crear"?await sb.auth.signUp({email,password,options:{data:{nombre}}}):await sb.auth.signInWithPassword({email,password});
+  $("#lBtn").disabled=false;
+  if(r.error)return $("#lMsg").textContent=AERR(r.error.message);
+  if(modoLogin==="crear"&&!r.data.session){$("#lMsg").textContent="Cuenta creada. Revise su correo para confirmarla y luego toque “Entrar”.";modoLogin="entrar";pintarLogin();return}
+  $("#lMsg").textContent="";$("#lPass").value="";
+});
+async function sesion(s){
+  me=s?.user?.id||null;
+  if(!me){miPerfil=null;pedidos=[];perfiles={};desdeCargado="";modoLogin="entrar";pintarLogin();if(canal){sb.removeChannel(canal);canal=null}aplicarRol();render();return}
+  document.body.dataset.rol="cargando";
+  const{data}=await sb.from("perfiles").select("id,nombre,email,rol,creado").eq("id",me).maybeSingle();
+  miPerfil=data||{id:me,rol:"pendiente",nombre:s.user.user_metadata?.nombre||"",email:s.user.email};
+  perfiles[me]=miPerfil;
+  aplicarRol();
+  if(miPerfil.rol!=="pendiente")await cargarTodo();
+  escuchar();
+}
+async function iniciar(){
+  const C=window.SCALA_CONFIG||{};
+  if(!window.supabase||!C.SUPABASE_URL||/PEGAR|XXXX/.test(C.SUPABASE_URL+C.SUPABASE_ANON_KEY)){document.body.dataset.rol="";ruta();err("Falta configurar la conexión con la base de datos (archivo config.js).");return}
+  sb=supabase.createClient(C.SUPABASE_URL,C.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,storageKey:"scala-transportes"}});
+  const{data}=await sb.auth.getSession();
+  await sesion(data.session);
+  sb.auth.onAuthStateChange((ev,s)=>{if(ev==="SIGNED_OUT"||(ev==="SIGNED_IN"&&s?.user?.id!==me))setTimeout(()=>sesion(s),0)});
+}
+
+/* ---- arranque ---- */
+document.querySelectorAll("[data-ico]").forEach(e=>e.innerHTML=(ICO[e.dataset.ico]||ICON[e.dataset.ico]||""));
+pintarLogin();ruta();render();
+iniciar().catch(x=>err("No se pudo conectar: "+(x?.message||x)));
+if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
